@@ -1122,6 +1122,25 @@ h2 .n{margin-left:2px;padding:1px 9px;border-radius:12px;background:var(--fundo)
 </body></html>`)
 })
 
+// SEO: robots e mapa do site pro Google. Bandas aprovadas entram sozinhas.
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /produtor/material/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`)
+})
+app.get('/sitemap.xml', (_req, res) => {
+  const urls = ['/', '/cardapio', '/produtor']
+  try {
+    const todas = todasFichas()
+    for (const f of todas) {
+      if (f.tipo === 'pp' || f.retorno_de || f.status !== 'aprovada') continue
+      garantirSlug(f, todas)
+      if (f.slug) urls.push(`/bandas/${encodeURIComponent(f.slug)}`)
+    }
+  } catch (e) { console.error('sitemap: bandas fora', e.message) }
+  const corpo = [...new Set(urls)].map(u => `  <url><loc>${esc(SITE_URL + u)}</loc></url>`).join('\n')
+  res.set('Cache-Control', 'public, max-age=3600').type('application/xml')
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${corpo}\n</urlset>\n`)
+})
+
 // Serve Vite build
 app.use(express.static(join(__dirname, 'dist')))
 app.get('*', (_req, res) => res.sendFile(join(__dirname, 'dist', 'index.html')))
